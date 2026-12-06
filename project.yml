@@ -1,0 +1,67 @@
+name: OpenFit
+options:
+  bundleIdPrefix: app.openfit
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: YOUR_TEAM_ID   # your Apple Developer Team ID (a free Personal Team works)
+    CODE_SIGN_STYLE: Automatic
+targets:
+  OpenFit:
+    type: application
+    platform: iOS
+    sources:
+      - path: OpenFit
+      - path: Shared
+    dependencies:
+      - target: OpenFitWidgets
+    entitlements:
+      path: OpenFit/OpenFit.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.app.openfit.OpenFit]
+    settings:
+      base:
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "OpenFit reads your height, weight, birth date and sex once, only when you tap Fill from Apple Health, to set up your body profile."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "OpenFit saves your sleep, heart rate, HRV, workouts, VO2 max and estimated blood pressure from your watch to Apple Health."
+        PRODUCT_BUNDLE_IDENTIFIER: app.openfit.OpenFit
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_CFBundleDisplayName: OpenFit
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        INFOPLIST_KEY_NSContactsUsageDescription: "OpenFit sends your contact names and numbers to your watch only, so you can call someone back from the watch."
+        INFOPLIST_FILE: OpenFit/Info.plist
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "OpenFit downloads your health data from your watch over your home Wi-Fi when both are on the same network."
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "OpenFit connects to your watch over Bluetooth to receive your health data."
+        TARGETED_DEVICE_FAMILY: "1"
+  OpenFitWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OpenFitWidgets
+      - path: Shared
+    entitlements:
+      path: OpenFitWidgets/OpenFitWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.openfit.OpenFit]
+    info:
+      path: OpenFitWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: OpenFit
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        PRODUCT_BUNDLE_IDENTIFIER: app.openfit.OpenFit.Widgets
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
