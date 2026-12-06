@@ -196,6 +196,21 @@ final class SyncClient: NSObject {
             note("Find iPhone requested by watch")
             for _ in 0..<8 { AudioServicesPlaySystemSound(1005) }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case 0x60:
+            note("Weather requested by watch")
+            send([0x70, 0x60])
+        case 0x61:
+            note("Calendar requested by watch")
+            send([0x70, 0x61])
+        case 0x62:
+            note("Reminders requested by watch")
+            send([0x70, 0x62])
+        case 0x63:
+            note("Quick replies requested by watch")
+            send([0x70, 0x63])
+        case 0x64:
+            note("Camera requested by watch")
+            send([0x70, 0x64])
         case 0x12: listing.append(body)
         case 0x10: received.append(body)
         case 0x11:
