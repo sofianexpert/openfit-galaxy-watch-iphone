@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Afficher vos prochains rendez-vous sur votre montre.</string>
+    <key>NSRemindersFullAccessUsageDescription</key><string>Afficher vos rappels en cours sur votre montre.</string>
+    <key>NSCameraUsageDescription</key><string>Utiliser la montre comme déclencheur dans OpenFit.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Enregistrer la photo déclenchée depuis la montre.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

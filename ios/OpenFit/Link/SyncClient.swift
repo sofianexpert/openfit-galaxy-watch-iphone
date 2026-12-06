@@ -25,6 +25,7 @@ final class SyncClient: NSObject {
     private var dataChar: CBCharacteristic?
 
     private var listing = Data()
+    private let actions = WatchActions()
     private var queue: [(name: String, remote: Int, local: Int)] = []
     private var current: (name: String, remote: Int, local: Int)?
     private var received = Data()
@@ -196,21 +197,17 @@ final class SyncClient: NSObject {
             note("Find iPhone requested by watch")
             for _ in 0..<8 { AudioServicesPlaySystemSound(1005) }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        case 0x60:
-            note("Weather requested by watch")
-            send([0x70, 0x60])
-        case 0x61:
-            note("Calendar requested by watch")
-            send([0x70, 0x61])
-        case 0x62:
-            note("Reminders requested by watch")
-            send([0x70, 0x62])
-        case 0x63:
-            note("Quick replies requested by watch")
-            send([0x70, 0x63])
-        case 0x64:
-            note("Camera requested by watch")
-            send([0x70, 0x64])
+        case 0x60...0x64:
+            let value = String(decoding: body, as: UTF8.self)
+            let peer = watch
+            Task { @MainActor in
+                let result = await actions.perform(type, value)
+                guard let peer, peer === watch, peer.state == .connected else { return }
+                let limit = min(510, peer.maximumWriteValueLength(for: .withResponse) - 2)
+                var bytes = Array(result.utf8.prefix(max(0, limit)))
+                while !bytes.isEmpty && String(bytes: bytes, encoding: .utf8) == nil { bytes.removeLast() }
+                send([0x70, type] + bytes)
+            }
         case 0x12: listing.append(body)
         case 0x10: received.append(body)
         case 0x11:
