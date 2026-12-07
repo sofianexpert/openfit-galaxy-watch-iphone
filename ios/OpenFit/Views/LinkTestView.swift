@@ -28,7 +28,7 @@ struct LinkTestView: View {
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 .tint(.primary).foregroundStyle(Color.canvas)
                 .disabled(busy)
-                Button { client.start(keepOpen: true) } label: {
+                Button { sync.start() } label: {
                     Text("Keep Link Open for Notifications").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .disabled(busy)

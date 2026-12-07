@@ -2,6 +2,7 @@ import CoreBluetooth
 import Foundation
 import AudioToolbox
 import UIKit
+import OSLog
 
 /// Downloads the watch's recording files over the OpenFit link (Bluetooth), resuming where each file left off.
 /// Protocol: see LinkServer.kt. LIST returns "name,size" lines; GET returns the bytes from an offset with a checksum.
@@ -20,6 +21,10 @@ final class SyncClient: NSObject {
     private(set) var lastSynced: Date? = UserDefaults.standard.object(forKey: "lastSynced") as? Date
 
     private var central: CBCentralManager?
+    private let log = Logger(subsystem: "app.openfit.OpenFit", category: "WatchLink")
+    private var savedWatchID: UUID? {
+        UserDefaults.standard.string(forKey: "linkedWatchUUID").flatMap(UUID.init(uuidString:))
+    }
     private var watch: CBPeripheral?
     private var control: CBCharacteristic?
     private var dataChar: CBCharacteristic?
@@ -44,6 +49,7 @@ final class SyncClient: NSObject {
 
     /// Sync now. Reuses the open connection when there is one, otherwise looks for the watch.
     func start() {
+        if state == .scanning { beginScan(); return }
         guard !busy else { return }
         beginRun()
         if let watch, watch.state == .connected, control != nil, dataChar?.isNotifying == true { return requestList() }
@@ -56,7 +62,8 @@ final class SyncClient: NSObject {
 
     /// Called when the app opens or returns to the foreground: syncs if the last one is more than `minutes` old.
     func startIfDue(minutes: Double = 5) {
-        if let lastSynced, Date().timeIntervalSince(lastSynced) < minutes * 60 { return }
+        if watch?.state == .connected, dataChar?.isNotifying == true,
+           let lastSynced, Date().timeIntervalSince(lastSynced) < minutes * 60 { return }
         start()
     }
 
@@ -66,9 +73,21 @@ final class SyncClient: NSObject {
 
     private func beginScan() {
         guard let central, central.state == .poweredOn else { return }
+        let connected = central.retrieveConnectedPeripherals(withServices: [LinkClient.serviceID])
+        if let p = connected.first(where: { savedWatchID == nil || $0.identifier == savedWatchID }) {
+            central.stopScan()
+            watch = p; p.delegate = self; state = .connecting
+            note("Reconnecting to the watch already linked to iOS…")
+            central.connect(p)
+            return
+        }
         state = .scanning
         note("Looking for the watch…")
         central.scanForPeripherals(withServices: [LinkClient.serviceID])
+        if let id = savedWatchID, let p = central.retrievePeripherals(withIdentifiers: [id]).first {
+            watch = p; p.delegate = self
+            if p.state == .disconnected { central.connect(p) }
+        }
     }
 
     private func send(_ bytes: [UInt8]) {
@@ -194,6 +213,7 @@ final class SyncClient: NSObject {
         let body = d.dropFirst(3)
         switch type {
         case 0x50: // find-phone request from the watch
+            log.notice("Find iPhone received via Bluetooth")
             note("Find iPhone requested by watch")
             for _ in 0..<8 { AudioServicesPlaySystemSound(1005) }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
@@ -253,11 +273,14 @@ extension SyncClient: CBCentralManagerDelegate {
     }
 
     func centralManager(_ c: CBCentralManager, didDiscover p: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        guard state == .scanning, savedWatchID == nil || p.identifier == savedWatchID else { return }
         note("Found the watch.")
-        c.stopScan(); watch = p; p.delegate = self; state = .connecting; c.connect(p)
+        c.stopScan(); watch = p; p.delegate = self; state = .connecting
+        if p.state != .connecting { c.connect(p) }
     }
 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
+        c.stopScan()
         if !busy || state == .connecting { if state != .connecting { beginRun() } }
         state = .preparing
         p.discoverServices([LinkClient.serviceID])
@@ -296,7 +319,12 @@ extension SyncClient: CBPeripheralDelegate {
 
     func peripheral(_ p: CBPeripheral, didUpdateNotificationStateFor ch: CBCharacteristic, error: Error?) {
         if let error { return fail("could not subscribe: \(error.localizedDescription)") }
-        if ch.isNotifying { requestList() }
+        if ch.isNotifying {
+            UserDefaults.standard.set(p.identifier.uuidString, forKey: "linkedWatchUUID")
+            log.notice("Watch command channel subscribed")
+            note("Watch connected · Find iPhone ready")
+            requestList()
+        }
     }
 
     func peripheral(_ p: CBPeripheral, didWriteValueFor ch: CBCharacteristic, error: Error?) {
