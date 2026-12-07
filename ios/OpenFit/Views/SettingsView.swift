@@ -35,6 +35,15 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
 
+                    GroupedBlock {
+                        NavigationLink {
+                            PhoneAudioView()
+                        } label: {
+                            MetricRow(symbol: "mic.fill", tint: .red, title: "Audios iPhone", value: "")
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     SectionTitle("Morning summary")
                     GroupedBlock {
                         HStack {

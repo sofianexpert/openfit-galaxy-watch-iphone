@@ -11,6 +11,7 @@ final class WatchActions: NSObject, MFMessageComposeViewControllerDelegate, UIIm
     @MainActor func perform(_ code: UInt8, _ value: String) async -> String {
         do {
             switch code {
+            case 0x65: return await PhoneAudioRecorder.shared.command(value)
             case 0x60: return try await weather(value)
             case 0x61:
                 guard try await store.requestFullAccessToEvents() else { return "Accès au calendrier refusé" }

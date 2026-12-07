@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>NSMicrophoneUsageDescription</key><string>Enregistrer un mémo audio sur votre iPhone à votre demande depuis OpenFit ou votre montre.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>Afficher vos prochains rendez-vous sur votre montre.</string>
     <key>NSRemindersFullAccessUsageDescription</key><string>Afficher vos rappels en cours sur votre montre.</string>
     <key>NSCameraUsageDescription</key><string>Utiliser la montre comme déclencheur dans OpenFit.</string>
@@ -9,6 +10,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
+        <string>audio</string>
 	</array>
 </dict>
 </plist>

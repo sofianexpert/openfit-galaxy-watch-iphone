@@ -21,6 +21,7 @@ final class SyncClient: NSObject {
     private(set) var lastSynced: Date? = UserDefaults.standard.object(forKey: "lastSynced") as? Date
 
     private var central: CBCentralManager?
+    private var lastProgress = Date()
     private let log = Logger(subsystem: "app.openfit.OpenFit", category: "WatchLink")
     private var savedWatchID: UUID? {
         UserDefaults.standard.string(forKey: "linkedWatchUUID").flatMap(UUID.init(uuidString:))
@@ -62,6 +63,19 @@ final class SyncClient: NSObject {
 
     /// Called when the app opens or returns to the foreground: syncs if the last one is more than `minutes` old.
     func startIfDue(minutes: Double = 5) {
+        // Foregrounding must recover a stalled discovery or transfer as well as an idle link.
+        if busy, Date().timeIntervalSince(lastProgress) > 20 {
+            note("Recovering the watch connection…")
+            control = nil
+            dataChar = nil
+            state = .scanning
+            if let watch, watch.state != .disconnected {
+                central?.cancelPeripheralConnection(watch)
+            } else {
+                beginScan()
+            }
+            return
+        }
         if watch?.state == .connected, dataChar?.isNotifying == true,
            let lastSynced, Date().timeIntervalSince(lastSynced) < minutes * 60 { return }
         start()
@@ -69,7 +83,11 @@ final class SyncClient: NSObject {
 
     private func beginRun() { lines = []; filesNew = 0; bytesNew = 0; sessionStart = Date() }
 
-    private func note(_ s: String) { lines.append(s) }
+    private func note(_ s: String) {
+        lastProgress = Date()
+        lines.append(s)
+        log.notice("\(s, privacy: .public)")
+    }
 
     private func beginScan() {
         guard let central, central.state == .poweredOn else { return }
@@ -217,7 +235,7 @@ final class SyncClient: NSObject {
             note("Find iPhone requested by watch")
             for _ in 0..<8 { AudioServicesPlaySystemSound(1005) }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        case 0x60...0x64:
+        case 0x60...0x65:
             let value = String(decoding: body, as: UTF8.self)
             let peer = watch
             Task { @MainActor in
@@ -281,6 +299,11 @@ extension SyncClient: CBCentralManagerDelegate {
 
     func centralManager(_ c: CBCentralManager, didConnect p: CBPeripheral) {
         c.stopScan()
+        watch = p
+        p.delegate = self
+        control = nil
+        dataChar = nil
+        note("Bluetooth connected; preparing the command channel…")
         if !busy || state == .connecting { if state != .connecting { beginRun() } }
         state = .preparing
         p.discoverServices([LinkClient.serviceID])
@@ -289,9 +312,9 @@ extension SyncClient: CBCentralManagerDelegate {
     func centralManager(_ c: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) { fail("could not connect") }
 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
-        let wasBusy = busy
         control = nil; dataChar = nil
-        if wasBusy { state = .failed("link dropped"); note("Failed: link dropped") }
+        state = .connecting
+        note("Watch disconnected; reconnecting…")
         // A pending connect never times out and wakes the app when the watch is back, so the next sync starts by itself.
         c.connect(p)
     }
@@ -332,7 +355,10 @@ extension SyncClient: CBPeripheralDelegate {
     }
 
     func peripheral(_ p: CBPeripheral, didUpdateValueFor ch: CBCharacteristic, error: Error?) {
-        if let v = ch.value, error == nil { handle(v) }
+        if let v = ch.value, error == nil {
+            lastProgress = Date()
+            handle(v)
+        }
     }
 }
 
